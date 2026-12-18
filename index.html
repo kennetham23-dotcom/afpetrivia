@@ -3089,14 +3089,23 @@ const Exam = (() => {
     if (!s || s.x !== X || !live()) return;
     const r = await Promise.race([s.done, new Promise(res => setTimeout(() => res(null), 4000))]);
     if (X !== s.x || X.dq || X.submitted || (r && r.disqualified)) return;
-    if (!r && X.v <= s.before) { X.v = s.before + 1; paintGuard(); } // reply lost: count it here too
+    if (!r) { // reply lost while the phone froze the page: ask the server where things stand
+      let t = null;
+      try { t = (await api.myAttempts()).find(z => z.id === s.x.t.id) || null; } catch (e) { /* offline */ }
+      if (X !== s.x || X.dq || X.submitted) return;
+      if (t && (t.status === 'disqualified' || t.disqualified)) { disqualify(s.x); return; }
+      if (t && t.violations > X.v) X.v = t.violations;
+      else if (!t && X.v <= s.before) X.v = s.before + 1;
+      paintGuard();
+    }
     if (X.v > 0) warn();
   }
+  function disqualify(x) { x.dq = true; clearTimeout(saveT); $$('.scrim').forEach(s => s.remove()); finished(x.root, x.a, 'disqualified'); }
   async function report(x, kind) {
     try {
       const r = await api.recordViolation(x.t.id, kind, x.token);
       if (X !== x) return r;
-      if (r.disqualified) { x.dq = true; clearTimeout(saveT); $$('.scrim').forEach(s => s.remove()); finished(x.root, x.a, 'disqualified'); return r; }
+      if (r.disqualified) { disqualify(x); return r; }
       if (r.violations > x.v) { x.v = r.violations; paintGuard(); }
       return r;
     } catch (e) { return null; /* offline: the server still enforces the deadline */ }
