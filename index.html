@@ -593,7 +593,8 @@ a.rm-card:hover{border-color:#C9D3C6;box-shadow:var(--shadow);text-decoration:no
 .q-card.open{-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
 .q-card input,.q-card textarea{-webkit-user-select:text;user-select:text}
 .q-card > :not(.wm){position:relative;z-index:1}
-.wm{position:absolute;inset:-60% -40%;z-index:0;display:flex;flex-wrap:wrap;gap:34px 56px;align-content:flex-start;transform:rotate(-24deg);pointer-events:none;opacity:.075;color:var(--ink);font-size:13px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.q-card > .wm{z-index:3}
+.wm{position:absolute;inset:-60% -40%;z-index:3;display:flex;flex-wrap:wrap;gap:24px 40px;align-content:flex-start;transform:rotate(-24deg);pointer-events:none;opacity:.16;color:var(--ink);font-size:15px;font-weight:800;letter-spacing:.02em;white-space:nowrap}
 .exam.veiled .exam-body{filter:blur(18px);pointer-events:none;transition:filter .08s}
 .exam.veiled::after{content:"Quiz hidden — come back to this page";position:fixed;inset:auto 0 40% 0;text-align:center;font-family:var(--display);font-size:18px;color:var(--ink);z-index:5}
 .guard{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--green-2);background:var(--green-soft);border-radius:99px;padding:5px 10px;white-space:nowrap}
@@ -3138,7 +3139,7 @@ const Exam = (() => {
         <section>
           <div class="row" style="margin-bottom:12px"><span class="small muted">${done} of ${n} answered</span><span class="spacer"></span><span class="small muted">${q.points} point${q.points > 1 ? 's' : ''}</span></div>
           <div class="progress" style="margin-bottom:18px" aria-hidden="true"><div style="width:${(done / n) * 100}%"></div></div>
-          <article class="q-card${guarded(a) ? '' : ' open'}" aria-live="polite">${guarded(a) ? `<div class="wm" aria-hidden="true">${Array(40).fill(`<span>${esc(App.user.full_name || App.user.email)} · ${esc(App.user.student_id || App.user.email)}</span>`).join('')}</div>` : ''}
+          <article class="q-card${guarded(a) ? '' : ' open'}" aria-live="polite">${guarded(a) ? `<div class="wm" aria-hidden="true">${Array(90).fill(`<span>${esc(App.user.full_name || App.user.email)} · ${esc(App.user.student_id || App.user.email)}</span>`).join('')}</div>` : ''}
             <div class="q-num">Question ${cur + 1} of ${n}</div>
             <h2 class="q-prompt">${esc(q.prompt)}</h2>
             <div>${body}</div>
