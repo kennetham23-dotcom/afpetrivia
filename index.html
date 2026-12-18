@@ -3033,7 +3033,7 @@ const Exam = (() => {
     if (a.shuffle_questions) qs = shuffle(qs, t.id);
     const end = Math.min(new Date(t.started_at).getTime() + a.duration_min * 60e3, a.closes_at ? new Date(a.closes_at).getTime() : Infinity);
     X = { aid, root, a, t, qs, end, cur: 0, answers: { ...(t.answers || {}) }, submitted: false, saving: 'saved', v: t.violations || 0, token: null };
-    away = false; pendingWarn = false;
+    away = false; strike = null;
     api.accessToken().then(k => { if (X) X.token = k; }).catch(() => {});
     window.addEventListener('beforeunload', unload);
     document.title = `${a.title} · In progress`;
@@ -3044,7 +3044,7 @@ const Exam = (() => {
   // Each student sees answer options in their own order; the original index is what gets saved and graded.
   function optOrder(q) { const idx = q.options.map((o, i) => i); return X.a.shuffle_options ? shuffle(idx, X.t.id + q.id) : idx; }
   // ---------- integrity: rules, leaving the page, Print Screen ----------
-  let away = false, pendingWarn = false;
+  let away = false, strike = null;
   const limit = (a = X && X.a) => (a && a.max_violations) || 3;
   const guarded = a => !a || a.integrity_checks !== false;
   function rules(root, a) {
@@ -3076,26 +3076,35 @@ const Exam = (() => {
     if (!live()) return;
     veil(true);
     if (away) return;
-    away = true; report('left');
+    away = true;
+    const x = X;
+    strike = { x, before: x.v, done: report(x, 'left') };
   }
-  function cameBack() {
-    if (!X || document.hidden || !document.hasFocus()) return;
+  // Phones often freeze the page while it is hidden, so the server's reply can be lost.
+  // The warning is shown on return either way; the count is taken from the server when it answers.
+  async function cameBack() {
+    if (!X || document.hidden || !away) return;
     away = false; veil(false);
-    if (pendingWarn && live()) { pendingWarn = false; warn(); }
+    const s = strike; strike = null;
+    if (!s || s.x !== X || !live()) return;
+    const r = await Promise.race([s.done, new Promise(res => setTimeout(() => res(null), 4000))]);
+    if (X !== s.x || X.dq || X.submitted || (r && r.disqualified)) return;
+    if (!r && X.v <= s.before) { X.v = s.before + 1; paintGuard(); } // reply lost: count it here too
+    if (X.v > 0) warn();
   }
-  async function report(kind) {
-    const x = X; if (!x) return;
+  async function report(x, kind) {
     try {
       const r = await api.recordViolation(x.t.id, kind, x.token);
-      if (X !== x) return;
-      if (r.disqualified) { x.dq = true; clearTimeout(saveT); $$('.scrim').forEach(s => s.remove()); return finished(x.root, x.a, 'disqualified'); }
-      if (r.violations > x.v) { x.v = r.violations; paintGuard(); if (away) pendingWarn = true; else warn(); }
-    } catch (e) { /* offline: the server still enforces the deadline */ }
+      if (X !== x) return r;
+      if (r.disqualified) { x.dq = true; clearTimeout(saveT); $$('.scrim').forEach(s => s.remove()); finished(x.root, x.a, 'disqualified'); return r; }
+      if (r.violations > x.v) { x.v = r.violations; paintGuard(); }
+      return r;
+    } catch (e) { return null; /* offline: the server still enforces the deadline */ }
   }
   function warn() {
-    const left = limit() - X.v;
+    const left = Math.max(1, limit() - X.v);
     $$('.scrim').forEach(s => s.remove());
-    const m = openModal({ title: `Warning ${X.v} of ${limit() - 1}`, body: `<div class="form-err" style="margin-bottom:12px">You left the quiz page.</div>
+    const m = openModal({ title: `Warning ${Math.min(X.v, limit() - 1)} of ${limit() - 1}`, body: `<div class="form-err" style="margin-bottom:12px">You left the quiz page.</div>
       <p class="muted">${left === 1 ? '<b>If you leave one more time, the quiz ends and you score 0 for this trivia.</b>' : `You can leave ${left - 1} more time${left - 1 > 1 ? 's' : ''} before you are disqualified.`} Stay on this page until you submit.</p>`,
       foot: `<button class="btn primary" data-ok>Back to the quiz</button>` });
     $('[data-ok]', m.el).onclick = () => m.close();
@@ -3109,13 +3118,14 @@ const Exam = (() => {
   window.addEventListener('blur', goneAway);
   window.addEventListener('pagehide', goneAway);
   window.addEventListener('focus', cameBack);
+  window.addEventListener('pageshow', cameBack);
   // Print Screen on computers (phones don't tell websites about screenshots)
   const shot = e => {
     if (!live()) return false;
     const k = (e.key || '').toLowerCase();
     return k === 'printscreen' || ((e.metaKey) && e.shiftKey && ['3', '4', '5', 's'].includes(k));
   };
-  document.addEventListener('keyup', e => { if (shot(e)) { veil(true); setTimeout(() => !away && veil(false), 1500); report('printscreen'); } });
+  document.addEventListener('keyup', e => { if (shot(e)) { veil(true); setTimeout(() => !away && veil(false), 1500); const x = X, b = x.v; report(x, 'printscreen').then(() => { if (X === x && !x.dq && x.v > b && !away) warn(); }); } });
   document.addEventListener('keydown', e => { if (shot(e)) veil(true); });
   document.addEventListener('copy', e => { if (live() && !e.target.closest('input,textarea')) e.preventDefault(); });
   document.addEventListener('contextmenu', e => { if (live() && e.target.closest('.q-card')) e.preventDefault(); });
