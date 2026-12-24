@@ -3865,7 +3865,7 @@ function questionModal(aid, q, onSaved, topics = []) {
   const m = openModal({ title: q.id ? 'Edit question' : 'Add question', wide: true, body: `<form id="qf">
     <div class="grid g-2" style="gap:12px"><div class="field"><label for="qk">Question type</label><select class="input" id="qk">${Object.entries(KIND).map(([k, l]) => `<option value="${k}" ${k === kind ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="field"><label for="qp">Points</label><input class="input" id="qp" type="number" min="0" max="100" value="${q.points}"></div></div>
-    <div class="field"><label for="qt">Question</label><textarea class="input" id="qt" maxlength="600">${esc(q.prompt)}</textarea></div>
+    <div class="field"><label for="qt">Question <span class="faint" style="font-weight:400">— can be left empty if the photo shows it</span></label><textarea class="input" id="qt" maxlength="600">${esc(q.prompt)}</textarea></div>
     <div class="field"><label>Picture or PDF <span class="faint" style="font-weight:400">— optional: a diagram, table or handwritten problem</span></label><div id="qatt"></div>
       <input type="file" id="qfile" accept="image/*${pdfSupported() ? ',application/pdf' : ''}" hidden></div>
     <div id="qa"></div>
@@ -3875,7 +3875,7 @@ function questionModal(aid, q, onSaved, topics = []) {
     <div id="qerr"></div></form>`,
     foot: `<button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>Save question</button>` });
   // attachment: a photo, or a PDF turned into page images
-  let att = q.attachment || null;
+  let att = q.attachment || null, attBusy = false;
   const attBox = $('#qatt', m.el), fin = $('#qfile', m.el);
   const drawAtt = () => {
     attBox.innerHTML = att ? `<div class="att-edit">${attachView(att)}<button type="button" class="btn sm danger-ghost" data-attrm>${icon('trash')}Remove</button></div>`
@@ -3888,6 +3888,7 @@ function questionModal(aid, q, onSaved, topics = []) {
     const f = fin.files[0]; fin.value = ''; if (!f) return;
     const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
     attBox.innerHTML = `<div class="upl-wait">${icon('clock')}${isPdf ? 'Reading the PDF pages…' : 'Uploading photo…'}</div>`;
+    attBusy = true;
     try {
       if (f.size > 25 * 1048576) throw new Error('That file is over 25 MB.');
       const blobs = isPdf ? await pdfToImages(f) : [await compressImage(f)];
@@ -3895,6 +3896,7 @@ function questionModal(aid, q, onSaved, topics = []) {
       for (const b of blobs) pages.push(await api.uploadFile('question-files', `${aid}/${newId()}.jpg`, b));
       att = { type: isPdf ? 'pdf' : 'image', name: f.name.slice(0, 80), pages };
     } catch (e) { toast(e.message || 'Upload failed', true); }
+    attBusy = false;
     drawAtt();
   };
   drawAtt();
@@ -3926,9 +3928,13 @@ function questionModal(aid, q, onSaved, topics = []) {
   $('#qk', m.el).onchange = e => { kind = e.target.value; drawA(); };
   $('[data-no]', m.el).onclick = () => m.close();
   $('[data-yes]', m.el).onclick = async e => {
-    const err = $('#qerr', m.el), prompt = $('#qt', m.el).value.trim(), pts = Number($('#qp', m.el).value);
-    const fail = t => { err.innerHTML = `<div class="form-err">${t}</div>`; };
-    if (!prompt) return fail('Write the question.');
+    const err = $('#qerr', m.el), pts = Number($('#qp', m.el).value);
+    let prompt = $('#qt', m.el).value.trim();
+    // show the problem where it can be seen on a phone, not only at the bottom of the form
+    const fail = t => { err.innerHTML = `<div class="form-err">${t}</div>`; toast(t, true); err.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+    if (attBusy) return fail('Wait for the photo to finish uploading.');
+    if (!prompt && att) prompt = kind === 'upload' ? 'Solve the problem in the picture. Show your working.' : 'Answer the question in the picture.';
+    if (!prompt) return fail('Write the question, or add a photo of it.');
     if (!(pts >= 0 && pts <= 100)) return fail('Points must be between 0 and 100.');
     let options = [], key;
     if (kind === 'mcq') { options = opts.map(o => o.trim()); if (options.some(o => !o)) return fail('Fill in every option, or remove empty ones.'); key = { index: correct }; }
