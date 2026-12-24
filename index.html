@@ -778,6 +778,52 @@ a.rm-card:hover{border-color:#C9D3C6;box-shadow:var(--shadow);text-decoration:no
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
 
+/* ---------- leaderboard ---------- */
+.lb-bar{gap:12px;margin-bottom:16px;align-items:center}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px}
+.seg a{padding:7px 16px;border-radius:999px;font-weight:600;font-size:14px;color:var(--muted);text-decoration:none}
+.seg a.on{background:var(--navy);color:#fff}
+.lb-pick{width:auto;min-width:200px;max-width:100%}
+.lb-you{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:12px;background:rgba(7,139,88,.08);color:var(--navy);margin-bottom:16px;font-size:14.5px}
+.lb-you svg{width:20px;height:20px;flex:none;color:var(--green)}
+.lb-you.muted{background:var(--soft,#f4f1ea);color:var(--muted)}
+.lb-podium{display:flex;justify-content:center;align-items:flex-end;gap:12px;margin:6px 0 22px}
+.lb-step{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;max-width:150px;min-width:0;text-align:center}
+.lb-pname{font-size:14px;color:var(--navy);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-block{width:100%;border-radius:12px 12px 4px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#fff;font-weight:800;font-size:20px}
+.lb-block svg{width:22px;height:22px}
+.lb-step.p1 .lb-block{height:96px;background:linear-gradient(180deg,#E3A72F,#C9821B)}
+.lb-step.p2 .lb-block{height:72px;background:linear-gradient(180deg,#9AA6B2,#7A8794)}
+.lb-step.p3 .lb-block{height:56px;background:linear-gradient(180deg,#C98B5B,#A86A3D)}
+.lb-step.me .lb-pname{color:var(--green)}
+.lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.lb-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.lb-row.me{border-color:var(--green);background:rgba(7,139,88,.07)}
+.lb-pos{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:var(--navy);background:var(--soft,#f4f1ea);flex:none;font-size:14px}
+.lb-m1 .lb-pos{background:#E3A72F;color:#fff}.lb-m2 .lb-pos{background:#8D99A6;color:#fff}.lb-m3 .lb-pos{background:#B97A4C;color:#fff}
+.lb-name{display:flex;flex-direction:column;min-width:0}
+.lb-name b{color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-score{display:flex;flex-direction:column;align-items:flex-end;text-align:right;flex:none}
+.lb-score b{font-size:16px;color:var(--navy)}
+.lb-gap{text-align:center;color:var(--faint,#999);letter-spacing:4px;line-height:1}
+@media (max-width:760px){.lb-pick{flex:1;min-width:0}.lb-podium{gap:8px}.lb-step.p1 .lb-block{height:80px}.lb-step.p2 .lb-block{height:60px}.lb-step.p3 .lb-block{height:46px}}
+.lb-nm{display:flex;align-items:center;gap:6px;min-width:0}.lb-nm .badge{flex:none}
+
+/* ---------- keep every page inside the phone screen ---------- */
+html,body{max-width:100%;overflow-x:hidden}
+.app,.main,.content,.card,.card-body,.grid>*,.stack>*{min-width:0}
+.content{overflow-wrap:anywhere}
+.table-cards td,.table-cards td *{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.toolbar{min-width:0;max-width:100%}
+img,video,canvas,svg,table{max-width:100%}
+@media (max-width:760px){
+  /* iPhones zoom in on any text box with text under 16px and stay zoomed: keep boxes at 16px */
+  .input,select.input,textarea.input,input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}
+  .table-cards td{justify-content:space-between;text-align:right}
+  .table-cards td::before{flex:none}
+  .tabs{width:auto}
+}
+
 </style>
 </head>
 <body>
@@ -2003,6 +2049,28 @@ const DemoAPI = (() => {
       }
       save(); return res();
     },
+    async leaderboard(aid = null) {
+      await wait(); const u = active(); if (!u) throw new Error('Sign in first');
+      const staff = isStaff();
+      let a = null;
+      if (aid) { a = S.assessments.find(x => x.id === aid); if (!a || (!staff && !visibleTo(a, u))) throw new Error('Trivia not found'); }
+      const short = n => { const w = String(n || '').trim().split(/\s+/).filter(Boolean); return !w.length ? 'Student' : w.length === 1 ? w[0] : w[0] + ' ' + w[w.length - 1][0].toUpperCase() + '.'; };
+      const ok_ = S.attempts.filter(t => (!aid || t.assessment_id === aid) && ['submitted', 'marked'].includes(t.status) && !t.disqualified
+        && (staff || resultsVisible(S.assessments.find(x => x.id === t.assessment_id) || {}, t)));
+      const by = new Map();
+      for (const t of ok_) {
+        const st = S.users.find(x => x.id === t.student_id); if (!st || st.role !== 'student') continue;
+        const m = S.marks.find(x => x.attempt_id === t.id); if (!m) continue;
+        const secs = Math.max(0, Math.round((new Date(t.submitted_at) - new Date(t.started_at)) / 1000));
+        const r = by.get(st.id) || { uid: st.id, name: staff ? st.full_name : short(st.full_name), score: 0, max_score: 0, secs: aid ? secs : null, count: 0 };
+        r.score += m.score; r.max_score += m.max_score; r.count++; by.set(st.id, r);
+      }
+      const list = [...by.values()].sort((x, y) => y.score - x.score || (aid ? x.secs - y.secs : y.score / (y.max_score || 1) - x.score / (x.max_score || 1)));
+      list.forEach((r, i) => { const p = list[i - 1]; r.pos = p && p.score === r.score && (aid ? p.secs === r.secs : p.max_score === r.max_score) ? p.pos : i + 1; r.me = r.uid === u.id; });
+      const strip = ({ uid, ...r }) => r;
+      const mine = list.find(r => r.me);
+      return clone({ rows: list.filter(r => staff || r.pos <= 10).slice(0, staff ? 1000 : 10).map(strip), me: mine ? strip(mine) : null, total: list.length, title: a ? a.title : null, full: staff });
+    },
     async myResults() {
       await wait(); const u = active(); if (!u) return [];
       return clone(S.attempts.filter(t => t.student_id === u.id).map(t => {
@@ -2286,6 +2354,7 @@ const LiveAPI = (cfg) => {
       return d;
     },
     async myResults() { return ok(await sb.rpc('my_results')); },
+    async leaderboard(aid = null) { return ok(await sb.rpc('leaderboard', { p_assessment: aid })); },
     async attemptReview(id) { return ok(await sb.rpc('attempt_review', { p_attempt: id })); },
     async listAttempts(aid) {
       let q = sb.from('attempts').select('*, student:profiles!attempts_student_id_fkey(*), assessments(title), attempt_marks(*)');
@@ -2519,16 +2588,16 @@ async function buildNotifications() {
 // ---------- navigation ----------
 function navFor(role) {
   if (role === 'student') return [
-    { g: 'Learn', items: [['#/', 'home', 'Dashboard'], ['#/learn', 'book', 'Courses'], ['#/roadmap', 'route', 'My roadmap'], ['#/assessments', 'clipboard', 'Weekly trivia'], ['#/results', 'chart', 'My results']] },
+    { g: 'Learn', items: [['#/', 'home', 'Dashboard'], ['#/learn', 'book', 'Courses'], ['#/roadmap', 'route', 'My roadmap'], ['#/assessments', 'clipboard', 'Weekly trivia'], ['#/results', 'chart', 'My results'], ['#/leaderboard', 'medal', 'Leaderboard']] },
     { g: 'Stay updated', items: [['#/announcements', 'megaphone', 'Announcements'], ['#/profile', 'user', 'Profile']] },
   ];
-  const staff = [['#/', 'home', 'Overview'], ['#/assessments', 'clipboard', 'Assessments'], ['#/bank', 'book', 'Question bank'], ['#/marking', 'pen', 'Marking', 'marking'], ['#/reports', 'bars', 'Reports']];
+  const staff = [['#/', 'home', 'Overview'], ['#/assessments', 'clipboard', 'Assessments'], ['#/bank', 'book', 'Question bank'], ['#/marking', 'pen', 'Marking', 'marking'], ['#/reports', 'bars', 'Reports'], ['#/leaderboard', 'medal', 'Leaderboard']];
   if (role === 'examiner') return [
     { g: 'Assess', items: staff },
     { g: 'Communicate', items: [['#/announcements', 'megaphone', 'Announcements'], ['#/learn', 'layers', 'Free courses'], ['#/profile', 'user', 'Profile']] },
   ];
   return [
-    { g: 'Oversight', items: [['#/', 'home', 'Overview'], ['#/users', 'users', 'Users & roles', 'pending'], ['#/roster', 'list', 'Roster'], ['#/assessments', 'clipboard', 'Assessments'], ['#/marking', 'pen', 'Marking', 'marking'], ['#/reports', 'bars', 'Reports']] },
+    { g: 'Oversight', items: [['#/', 'home', 'Overview'], ['#/users', 'users', 'Users & roles', 'pending'], ['#/roster', 'list', 'Roster'], ['#/assessments', 'clipboard', 'Assessments'], ['#/marking', 'pen', 'Marking', 'marking'], ['#/reports', 'bars', 'Reports'], ['#/leaderboard', 'medal', 'Leaderboard']] },
     { g: 'System', items: [['#/bank', 'book', 'Question bank'], ['#/announcements', 'megaphone', 'Announcements'], ['#/learn', 'layers', 'Free courses'], ['#/audit', 'shield', 'Audit log'], ['#/settings', 'settings', 'Settings'], ['#/profile', 'user', 'Profile']] },
   ];
 }
@@ -3279,7 +3348,7 @@ async function studentResults() {
           <td data-l="Submitted" class="small">${esc(fmtDT(r.submitted_at || r.started_at))}</td>
           <td data-l="Status">${attemptBadge(r.status, r.released)}</td>
           <td data-l="Score" class="num">${r.released ? `<b style="color:var(--navy)">${r.score}/${r.max_score}</b> <span class="muted small">${pct(r.score, r.max_score)}%</span>` : '<span class="faint small">Not released</span>'}</td>
-          <td style="text-align:right">${r.released ? `<button class="btn sm" data-review="${r.attempt_id}" data-title="${esc(r.title)}">${icon('eye')}Review</button>` : r.status === 'in_progress' ? `<a class="btn sm primary" href="#/take/${r.assessment_id}">Resume</a>` : ''}</td></tr>`).join('')}
+          <td style="text-align:right">${r.released ? `<div class="row" style="gap:6px;justify-content:flex-end"><a class="btn sm ghost" href="#/leaderboard/${r.assessment_id}" title="Ranking">${icon('medal')}Rank</a><button class="btn sm" data-review="${r.attempt_id}" data-title="${esc(r.title)}">${icon('eye')}Review</button></div>` : r.status === 'in_progress' ? `<a class="btn sm primary" href="#/take/${r.assessment_id}">Resume</a>` : ''}</td></tr>`).join('')}
         </tbody></table></div>` : empty('inbox', 'No attempts yet', 'Take this week\'s trivia to get started.')}</div></section>
       <section class="card"><div class="card-head"><h2 class="grow">Progress</h2></div><div class="card-body">${chron.length ? lineChart(chron.slice(-8).map(r => ({ label: (r.title.match(/Week\s*\d+/i) || [''])[0].replace('Week ', 'Wk ') || fmtDate(r.submitted_at).slice(0, 6), value: pct(r.score, r.max_score), title: r.title }))) : empty('chart', 'No released results yet')}
         <p class="small muted" style="margin-top:10px">${icon('lock', 'style="width:14px;height:14px;vertical-align:-2px"')} Scores, answers and explanations appear when the trivia closes, or when an examiner releases them.</p></div></section>
@@ -5047,6 +5116,64 @@ async function badgesSection() {
   return `<section class="card"><div class="card-head"><div class="grow"><h2>Badges</h2><div class="small muted">${A.earned.length} of ${BADGES.length} earned · current streak ${A.s.current}, best ${A.s.best}</div></div></div>
     <div class="card-body"><div class="bdg-grid">${A.badges.map(badgeTile).join('')}</div></div></section>`;
 }
+
+// ---------------- Leaderboard (all roles) ----------------
+// Overall ranking, or one trivia's ranking. Students get the top 10 and their own place,
+// with names shortened by the server; examiners and admins get everyone with full names.
+const LB_COLORS = ['#078B58', '#1F4E8C', '#C9821B', '#B0413E', '#6B4FA0', '#0F7C86', '#8A5A2B'];
+const lbColor = name => LB_COLORS[[...String(name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % LB_COLORS.length];
+const lbTime = s => s == null ? '' : s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+const lbScore = r => `${+r.score}/${+r.max_score}`;
+
+function lbRow(r, aid) {
+  const medal = r.pos <= 3 ? ` lb-m${r.pos}` : '';
+  return `<li class="lb-row${r.me ? ' me' : ''}${medal}">
+    <span class="lb-pos">${r.pos}</span>
+    ${avatar({ full_name: r.name, avatar_color: lbColor(r.name) }, 'sm')}
+    <span class="lb-name grow"><span class="lb-nm"><b>${esc(r.name)}</b>${r.me ? '<span class="badge b-green plain">You</span>' : ''}</span>
+      <span class="tiny muted">${aid ? `Time ${lbTime(r.secs)}` : `${r.count} trivia`}</span></span>
+    <span class="lb-score"><b>${aid ? lbScore(r) : +r.score}</b><span class="tiny muted">${aid ? pct(r.score, r.max_score) + '%' : 'points · ' + pct(r.score, r.max_score) + '%'}</span></span></li>`;
+}
+
+function lbPodium(rows, aid) {
+  const top = [rows.find(r => r.pos === 2), rows.find(r => r.pos === 1), rows.find(r => r.pos === 3)].filter(Boolean);
+  if (rows.length < 3) return '';
+  return `<div class="lb-podium">${top.map(r => `<div class="lb-step p${r.pos}${r.me ? ' me' : ''}">
+      ${avatar({ full_name: r.name, avatar_color: lbColor(r.name) }, r.pos === 1 ? 'lg' : '')}
+      <b class="lb-pname">${esc(r.name)}</b><span class="small">${aid ? lbScore(r) : +r.score + ' pts'}</span>
+      <div class="lb-block">${icon('medal')}<span>${r.pos}</span></div></div>`).join('')}</div>`;
+}
+
+async function leaderboardPage(id) {
+  const aid = typeof id === 'string' && id ? id : null;
+  const staff = App.user.role !== 'student';
+  const [lb, list] = await Promise.all([api.leaderboard(aid), api.listAssessments().catch(() => [])]);
+  const now = Date.now();
+  const picks = list.filter(a => a.published && a.opens_at && new Date(a.opens_at) <= now)
+    .sort((x, y) => new Date(y.opens_at) - new Date(x.opens_at));
+  if (aid && !picks.some(a => a.id === aid)) picks.unshift({ id: aid, title: lb.title || 'This trivia' });
+  const rows = lb.rows || [], me = lb.me;
+  const outside = me && !rows.some(r => r.me);
+  const head = `<div class="row wrap lb-bar">
+      <div class="seg" role="tablist"><a href="#/leaderboard" role="tab" class="${aid ? '' : 'on'}" aria-selected="${!aid}">Overall</a><a href="#/leaderboard/${esc(aid || (picks[0] && picks[0].id) || '')}" role="tab" class="${aid ? 'on' : ''}" aria-selected="${!!aid}" ${picks.length ? '' : 'aria-disabled="true"'}>By trivia</a></div>
+      ${aid ? `<select class="input lb-pick" id="lbpick" aria-label="Choose a trivia">${picks.map(a => `<option value="${esc(a.id)}" ${a.id === aid ? 'selected' : ''}>${esc(a.title)}</option>`).join('')}</select>` : ''}
+    </div>`;
+  const note = aid
+    ? (staff ? 'Every marked attempt, including results not yet released to students. Ties go to the faster finish.' : 'Shows once results are out. Ties go to the faster finish.')
+    : (staff ? 'Total points across every marked trivia. Students see the top 10 and their own place, with first names and initials.' : 'Total points across all trivia with results out. Ties go to the higher average.');
+  const body = !rows.length
+    ? empty('medal', aid ? 'No rankings for this trivia yet' : 'No rankings yet', aid ? 'Rankings appear once results are released.' : 'Rankings appear once trivia results are released.')
+    : `${lbPodium(rows, aid)}<ol class="lb-list">${rows.map(r => lbRow(r, aid)).join('')}
+        ${outside ? `<li class="lb-gap" aria-hidden="true">···</li>${lbRow(me, aid)}` : ''}</ol>`;
+  const mine = me ? `<div class="lb-you">${icon('target')}<span>You're <b>#${me.pos}</b> of ${lb.total} with <b>${aid ? lbScore(me) : +me.score + ' points'}</b>.</span></div>`
+    : (!staff && rows.length ? `<div class="lb-you muted">${icon('info')}<span>${aid ? 'You aren\'t on this ranking: it only includes marked attempts that weren\'t disqualified.' : 'Take a trivia to get on the board.'}</span></div>` : '');
+  const html = `${head}<section class="card"><div class="card-head"><h2 class="grow">${aid ? esc(lb.title || 'Trivia') : 'Overall ranking'}</h2><span class="small muted">${lb.total} ${lb.total === 1 ? 'participant' : 'participants'}</span></div>
+    <div class="card-body">${mine}${body}<p class="small muted" style="margin-top:14px">${icon('info', 'style="width:14px;height:14px;vertical-align:-2px"')} ${note}</p></div></section>`;
+  return { html, bind: v => { const s = $('#lbpick', v); if (s) s.onchange = () => { location.hash = '#/leaderboard/' + s.value; }; } };
+}
+leaderboardPage.meta = () => ({ title: 'Leaderboard', crumb: 'Weekly trivia' });
+
+for (const r of ['student', 'examiner', 'admin']) Object.assign(ROUTES[r], { '/leaderboard': leaderboardPage, '/leaderboard/:id': leaderboardPage });
 
 boot();
 </script>
