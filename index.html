@@ -648,6 +648,29 @@ a.rm-card:hover{border-color:#C9D3C6;box-shadow:var(--shadow);text-decoration:no
 @media (prefers-reduced-motion:reduce){.nb{animation:none}}
 @media (max-width:760px){.mobile-top .pop{position:fixed;left:10px;right:10px;top:64px;width:auto;max-width:none;max-height:calc(100vh - 150px);overflow:auto}}
 
+
+/* ---------- uploads ---------- */
+.q-att{display:grid;gap:8px;margin:4px 0 16px}
+.q-att img{display:block;max-width:100%;max-height:420px;border-radius:12px;border:1px solid var(--line);background:#fff;cursor:zoom-in;object-fit:contain}
+.q-att img.broken{min-height:60px}
+.q-att .tiny svg{width:14px;height:14px;vertical-align:-2px}
+.add-file{display:flex;gap:12px;align-items:center;width:100%;border:1.5px dashed #C4CFC2;border-radius:14px;padding:14px;background:var(--bg);cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.add-file > svg{width:30px;height:30px;padding:6px;border-radius:50%;background:var(--green);color:#fff;flex:none}
+.add-file b{display:block;font-size:14px}.add-file span span{display:block;font-size:12.5px;color:var(--muted)}
+.att-edit{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.upl-wait{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:14px;padding:10px 0}.upl-wait svg{width:16px;height:16px}
+.uploads{display:flex;gap:12px;flex-wrap:wrap}
+.uploads .thumb{position:relative;width:110px;height:110px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#fff}
+.uploads .thumb img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+.uploads .rm{position:absolute;top:5px;right:5px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(10,20,30,.72);color:#fff;display:grid;place-items:center;cursor:pointer}
+.uploads .rm svg{width:14px;height:14px}
+.add-photo{width:110px;height:110px;border-radius:14px;border:2px dashed #9FD1B8;background:var(--green-soft);color:var(--green-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;font:inherit;font-weight:700;font-size:13px}
+.add-photo svg{width:34px;height:34px;padding:7px;border-radius:50%;background:var(--green);color:#fff}
+.add-photo.busy{cursor:default}.add-photo .spinner{width:26px;height:26px}
+.ans-photos{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.ans-photos img{width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;background:#fff}
+.lb{display:grid;place-items:center}.lb img{max-width:100%;max-height:75vh;border-radius:10px;background:#fff}
+
 @media (max-width:1180px){
   .g-main{grid-template-columns:minmax(0,1fr)}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -827,6 +850,9 @@ const ICONS = {
   medal:'<circle cx="12" cy="15" r="6"/><path d="m8.5 10.2-3-7.2h4l2.5 5M15.5 10.2l3-7.2h-4L12 8M12 12.5l.9 1.8 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z"/>',
   target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+  camera:'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/>',
+  paperclip:'<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/>',
   flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   sparkle:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
   menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
@@ -1756,6 +1782,7 @@ const DemoAPI = (() => {
         if (n && (q.key.accepted || []).some(x => norm(x) === n)) pts = q.points;
         else if (n) review = true;
       }
+      else if (q.kind === 'upload' && Array.isArray(g) && g.length) review = true;
       per[q.id] = pts; score += pts; max += q.points;
     });
     return { score, max, per, review };
@@ -1992,7 +2019,7 @@ const DemoAPI = (() => {
       if (!(isStaff() || (t.student_id === S.session && resultsVisible(a, t)))) throw new Error('Results have not been released');
       const m = S.marks.find(x => x.attempt_id === t.id) || { per_question: {} };
       return clone(S.questions.filter(q => q.assessment_id === a.id).sort((x, y) => x.position - y.position)
-        .map(q => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, points: q.points, given: t.answers[q.id], key: q.key, explanation: q.explanation || '', awarded: m.per_question[q.id] || 0 })));
+        .map(q => ({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options, points: q.points, attachment: q.attachment || null, given: t.answers[q.id], key: q.key, explanation: q.explanation || '', awarded: m.per_question[q.id] || 0 })));
     },
     async listAttempts(aid) {
       await wait(); if (!isStaff()) deny();
@@ -2064,6 +2091,14 @@ const DemoAPI = (() => {
         .forEach(x => addNotif(x.id, 'announcement', n.title, n.body, '#/', n.id));
       save(); return clone(n);
     },
+    // ---- files (demo: small pictures kept in this browser) ----
+    async uploadFile(bucket, path, blob) {
+      await wait(150);
+      if (blob.size > 900000) throw new Error('In the demo, pictures must be under 0.9 MB. The live site takes larger ones.');
+      return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read that file')); r.readAsDataURL(blob); });
+    },
+    async removeFile() {},
+    async fileUrl(bucket, ref) { return ref; },
     // ---- notifications (demo: stored in this browser; no phone push) ----
     async listNotifications(limit = 50) {
       await wait(30); const u = active(); if (!u) return [];
@@ -2280,6 +2315,15 @@ const LiveAPI = (cfg) => {
     async deletePlan(course_id) {
       const id = await uidNow();
       ok(await sb.from('learning_plans').delete().eq('user_id', id).eq('course_id', course_id));
+    },
+    // ---- files (private buckets, short-lived links) ----
+    async uploadFile(bucket, path, blob) { ok(await sb.storage.from(bucket).upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false })); return path; },
+    async removeFile(bucket, path) { ok(await sb.storage.from(bucket).remove([path])); },
+    async fileUrl(bucket, path) {
+      App._urls = App._urls || {}; const k = bucket + '|' + path, hit = App._urls[k];
+      if (hit && hit.until > Date.now()) return hit.url;
+      const r = await sb.storage.from(bucket).createSignedUrl(path, 3600); if (r.error) throw new Error(r.error.message);
+      App._urls[k] = { url: r.data.signedUrl, until: Date.now() + 50 * 60000 }; return r.data.signedUrl;
     },
     // ---- notifications ----
     async listNotifications(limit = 50) { return ok(await sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(limit)); },
@@ -2987,6 +3031,69 @@ async function boot() {
 }
 
 // =====================================================================
+// Photos and PDFs: shrinking photos, turning PDF pages into images, showing private files
+// =====================================================================
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+
+// Photos from phones are large; a 1600px JPEG keeps handwriting readable at a fraction of the size.
+function compressImage(file, max = 1600, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? resolve(b) : reject(new Error('Could not read that photo')), 'image/jpeg', quality);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file isn't a photo this browser can open. Try a JPG or PNG.")); };
+    img.src = url;
+  });
+}
+
+// A PDF becomes one image per page (up to 10), so it shows inside the quiz on any phone without leaving the page.
+let pdfLib = null;
+async function pdfToImages(file, maxPages = 10) {
+  if (!pdfLib) {
+    pdfLib = await import(new URL('vendor/pdf.min.mjs', location.href).href);
+    pdfLib.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.min.mjs', location.href).href;
+  }
+  const doc = await pdfLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  if (doc.numPages > maxPages) throw new Error(`That PDF has ${doc.numPages} pages. Please use one with ${maxPages} pages or fewer.`);
+  const out = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i), v1 = page.getViewport({ scale: 1 }), scale = Math.min(2.5, 1600 / Math.max(v1.width, v1.height));
+    const vp = page.getViewport({ scale }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: vp, canvas: c }).promise;
+    out.push(await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)));
+  }
+  return out;
+}
+const pdfSupported = () => LIVE;
+
+// Private files are shown through short-lived links fetched when needed.
+async function fillImages(root) {
+  await Promise.all($$('img[data-ref]', root).map(async im => {
+    if (im.dataset.loaded) return;
+    try { im.src = await api.fileUrl(im.dataset.bucket, im.dataset.ref); im.dataset.loaded = '1'; }
+    catch (e) { im.alt = 'Could not load this file'; im.classList.add('broken'); }
+  }));
+}
+const fileImg = (bucket, ref, alt, cls = '') => `<img class="${cls}" data-bucket="${bucket}" data-ref="${esc(ref)}" alt="${esc(alt)}" loading="lazy" data-zoom>`;
+// tap a picture to see it full screen, inside the page
+function lightbox(src, alt = '') {
+  const m = openModal({ title: alt || 'Picture', wide: true, body: `<div class="lb"><img src="${esc(src)}" alt="${esc(alt)}"></div>`, foot: '<button class="btn primary" data-ok>Close</button>' });
+  $('[data-ok]', m.el).onclick = () => m.close();
+}
+document.addEventListener('click', e => { const im = e.target.closest && e.target.closest('img[data-zoom]'); if (im && im.src) { e.preventDefault(); lightbox(im.src, im.alt); } });
+
+// question attachment shown in the quiz, review and editor
+const attachView = att => !att ? '' : `<div class="q-att">${att.pages.map((p, i) => fileImg('question-files', p, att.type === 'pdf' ? `${att.name || 'PDF'} · page ${i + 1}` : (att.name || 'Question picture'))).join('')}
+  <div class="tiny muted">${icon(att.type === 'pdf' ? 'book' : 'image')} ${esc(att.name || '')}${att.type === 'pdf' ? ` · ${att.pages.length} page${att.pages.length > 1 ? 's' : ''}` : ''} · tap to enlarge</div></div>`;
+const answerPhotos = (refs, label = 'Photo') => Array.isArray(refs) && refs.length ? `<div class="ans-photos">${refs.map((r, i) => fileImg('answer-files', r, `${label} ${i + 1}`)).join('')}</div>` : '<i class="faint">No photos</i>';
+
+// =====================================================================
 // Student views + shared Announcements and Profile pages
 // =====================================================================
 function greeting() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
@@ -3133,15 +3240,16 @@ async function reviewModal(attemptId, title) {
   const m = openModal({ title, wide: true, body: loadingBlock() });
   try {
     const rows = await api.attemptReview(attemptId);
-    const ans = q => q.given == null || q.given === '' ? '<i class="faint">No answer</i>' : q.kind === 'mcq' ? esc(q.options[q.given]) : q.kind === 'tf' ? (q.given ? 'True' : 'False') : esc(q.given);
-    const key = q => !q.key ? '—' : q.kind === 'mcq' ? esc(q.options[q.key.index]) : q.kind === 'tf' ? (q.key.value ? 'True' : 'False') : esc((q.key.accepted || []).join(' / '));
+    const ans = q => q.kind === 'upload' ? answerPhotos(q.given, 'Your working') : q.given == null || q.given === '' ? '<i class="faint">No answer</i>' : q.kind === 'mcq' ? esc(q.options[q.given]) : q.kind === 'tf' ? (q.given ? 'True' : 'False') : esc(q.given);
+    const key = q => !q.key ? '—' : q.kind === 'mcq' ? esc(q.options[q.key.index]) : q.kind === 'tf' ? (q.key.value ? 'True' : 'False') : q.kind === 'upload' ? 'Marked by your examiner' : esc((q.key.accepted || []).join(' / '));
     const tot = rows.reduce((s, q) => s + Number(q.awarded), 0), max = rows.reduce((s, q) => s + q.points, 0);
     $('.modal-body', m.el).innerHTML = `<div class="row" style="margin-bottom:14px"><b class="num" style="font-size:22px;color:var(--navy)">${tot}/${max}</b><span class="muted">${pct(tot, max)}%</span></div>` +
       rows.map((q, i) => { const full = Number(q.awarded) >= q.points; return `<div class="review-q"><div class="row" style="align-items:flex-start">
-        <div class="grow"><div class="tiny faint">Question ${i + 1}</div><div style="font-weight:560;color:var(--navy);margin:2px 0 8px">${esc(q.prompt)}</div>
-        <div class="small">Your answer: <span class="${full ? 'ok' : 'no'}">${ans(q)}</span></div>${full ? '' : `<div class="small">Correct answer: <b>${key(q)}</b></div>`}
+        <div class="grow"><div class="tiny faint">Question ${i + 1}</div><div style="font-weight:560;color:var(--navy);margin:2px 0 8px">${esc(q.prompt)}</div>${attachView(q.attachment)}
+        <div class="small">Your answer: <span class="${full ? 'ok' : 'no'}">${ans(q)}</span></div>${full || q.kind === 'upload' ? '' : `<div class="small">Correct answer: <b>${key(q)}</b></div>`}
         ${q.explanation ? `<div class="why">${icon('info')}<span>${esc(q.explanation)}</span></div>` : ''}</div>
         <span class="badge ${full ? 'b-green' : Number(q.awarded) > 0 ? 'b-amber' : 'b-red'} plain num">${q.awarded}/${q.points}</span></div></div>`; }).join('');
+    fillImages(m.el);
   } catch (e) { $('.modal-body', m.el).innerHTML = `<div class="form-err">${esc(e.message)}</div>`; }
 }
 async function studentResults() {
@@ -3346,8 +3454,11 @@ const Exam = (() => {
   }
   const live = () => X && guarded(X.a) && !X.submitted && !X.dq && X.root.querySelector('.exam-body');
   function veil(on) { const e = X && X.root.querySelector('.exam'); if (e) e.classList.toggle('veiled', on); }
+  // Opening the camera or gallery from the + button isn't leaving: allowed for up to 2 minutes
+  let picking = 0;
+  const isPicking = () => picking && Date.now() - picking < 120000;
   function goneAway() {
-    if (!live()) return;
+    if (!live() || isPicking()) return;
     veil(true);
     if (away) return;
     away = true;
@@ -3357,6 +3468,7 @@ const Exam = (() => {
   // Phones often freeze the page while it is hidden, so the server's reply can be lost.
   // The warning is shown on return either way; the count is taken from the server when it answers.
   async function cameBack() {
+    if (isPicking() && !document.hidden) setTimeout(() => { if (!uploading) picking = 0; }, 2500); // picker closed without a choice
     if (!X || document.hidden || !away) return;
     away = false; veil(false);
     const s = strike; strike = null;
@@ -3413,7 +3525,36 @@ const Exam = (() => {
   document.addEventListener('copy', e => { if (live() && !e.target.closest('input,textarea')) e.preventDefault(); });
   document.addEventListener('contextmenu', e => { if (live() && e.target.closest('.q-card')) e.preventDefault(); });
 
-  function answered(q) { const v = X.answers[q.id]; return v !== undefined && v !== null && v !== ''; }
+  function answered(q) { const v = X.answers[q.id]; return v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length); }
+  let uploading = false;
+  async function addPhoto(q, file) {
+    const list = Array.isArray(X.answers[q.id]) ? X.answers[q.id].slice() : [];
+    if (list.length >= 3) return toast('You can add up to 3 photos for a question', true);
+    uploading = true; const x = X; drawUploads(q, true);
+    try {
+      const blob = await compressImage(file);
+      const ref = await api.uploadFile('answer-files', `${x.t.id}/${q.id}/${newId()}.jpg`, blob);
+      if (X !== x) return;
+      x.answers[q.id] = [...(Array.isArray(x.answers[q.id]) ? x.answers[q.id] : []), ref].slice(0, 3);
+      queueSave(); refreshMeta();
+    } catch (e) { toast(/row-level|policy/i.test(e.message) ? 'This photo could not be added (time may be up, or you already have 3).' : e.message, true); }
+    finally { uploading = false; picking = 0; if (X === x) drawUploads(q); }
+  }
+  async function removePhoto(q, i) {
+    const list = (X.answers[q.id] || []).slice(), ref = list.splice(i, 1)[0];
+    X.answers[q.id] = list; queueSave(); refreshMeta(); drawUploads(q);
+    try { await api.removeFile('answer-files', ref); } catch (e) {}
+  }
+  function drawUploads(q, busyNow = false) {
+    const box = $('#ups', X.root); if (!box) return;
+    const list = Array.isArray(X.answers[q.id]) ? X.answers[q.id] : [];
+    box.innerHTML = list.map((r, i) => `<div class="thumb">${fileImg('answer-files', r, `Your photo ${i + 1}`)}<button type="button" class="rm" data-rmph="${i}" aria-label="Remove photo ${i + 1}">${icon('x')}</button></div>`).join('')
+      + (busyNow ? `<div class="add-photo busy"><div class="spinner"></div><span>Uploading…</span></div>`
+        : list.length < 3 ? `<button type="button" class="add-photo" data-addph aria-label="Add a photo of your working">${icon('plus')}<span>Add photo</span></button>` : '');
+    fillImages(box);
+    const add = $('[data-addph]', box); if (add) add.onclick = () => { picking = Date.now(); $('#phin', X.root).click(); };
+    on(box, '[data-rmph]', 'click', (e, b) => removePhoto(q, Number(b.dataset.rmph)));
+  }
 
   function draw() {
     const { a, qs, cur } = X, q = qs[cur], n = qs.length, done = qs.filter(answered).length;
@@ -3421,6 +3562,8 @@ const Exam = (() => {
     let body;
     if (q.kind === 'mcq') body = optOrder(q).map((i, pos) => `<button class="opt ${X.answers[q.id] === i ? 'sel' : ''}" data-opt="${i}" aria-pressed="${X.answers[q.id] === i}"><span class="l">${L[pos]}</span><span>${esc(q.options[i])}</span></button>`).join('');
     else if (q.kind === 'tf') body = [true, false].map((v, i) => `<button class="opt ${X.answers[q.id] === v ? 'sel' : ''}" data-tf="${v}" aria-pressed="${X.answers[q.id] === v}"><span class="l">${i ? 'F' : 'T'}</span><span>${v ? 'True' : 'False'}</span></button>`).join('');
+    else if (q.kind === 'upload') body = `<div class="uploads" id="ups"></div><input type="file" id="phin" accept="image/*" hidden>
+      <p class="small muted" style="margin-top:10px">${icon('camera', 'style="width:15px;height:15px;vertical-align:-3px"')} Write your working on paper, then tap <b>+</b> to take a photo or choose one from your gallery. Up to 3 clear photos.</p>`;
     else body = `<label class="sr" for="sa">Your answer</label><input class="input" id="sa" style="height:50px;font-size:16px" maxlength="200" placeholder="Type your answer" value="${esc(X.answers[q.id] || '')}" autocomplete="off">
       <p class="small muted" style="margin-top:8px">Short answer — spelling matters, but capital letters don't.</p>`;
     X.root.innerHTML = frame(a.title, `
@@ -3434,7 +3577,7 @@ const Exam = (() => {
           <div class="progress" style="margin-bottom:18px" aria-hidden="true"><div style="width:${(done / n) * 100}%"></div></div>
           <article class="q-card${guarded(a) ? '' : ' open'}" aria-live="polite">${guarded(a) ? `<div class="wm" aria-hidden="true">${Array(90).fill(`<span>${esc(App.user.full_name || App.user.email)} · ${esc(App.user.student_id || App.user.email)}</span>`).join('')}</div>` : ''}
             <div class="q-num">Question ${cur + 1} of ${n}</div>
-            <h2 class="q-prompt">${esc(q.prompt)}</h2>
+            <h2 class="q-prompt">${esc(q.prompt)}</h2>${attachView(q.attachment)}
             <div>${body}</div>
             <div class="q-nav"><button class="btn" data-prev ${cur === 0 ? 'disabled' : ''}>${icon('left')}Previous</button>
               ${cur < n - 1 ? `<button class="btn navy" data-next>Next${icon('right')}</button>` : `<button class="btn primary" data-submit>Review & submit${icon('right')}</button>`}</div>
@@ -3448,7 +3591,7 @@ const Exam = (() => {
             <div class="small muted" style="line-height:1.7"><div class="row" style="gap:8px"><span style="width:12px;height:12px;border-radius:4px;background:var(--navy-soft);border:1px solid #CBD7E3"></span>Answered</div>
               <div class="row" style="gap:8px"><span style="width:12px;height:12px;border-radius:4px;border:1px solid var(--line)"></span>Not answered</div></div>
             <div class="divider"></div>
-            <p class="tiny muted">Tip: use keys ${q.kind === 'mcq' ? 'A–' + L[q.options.length - 1] : q.kind === 'tf' ? 'T / F' : 'Enter'} and ← → to move faster.</p>
+            <p class="tiny muted">Tip: use keys ${q.kind === 'mcq' ? 'A–' + L[q.options.length - 1] : q.kind === 'tf' ? 'T / F' : q.kind === 'upload' ? '+' : 'Enter'} and ← → to move faster.</p>
           </div>
         </aside>
       </div>`);
@@ -3461,6 +3604,13 @@ const Exam = (() => {
     on(R, '[data-submit]', 'click', confirmSubmit);
     const sa = $('#sa', R);
     if (sa) { sa.addEventListener('input', () => { X.answers[q.id] = sa.value; queueSave(); refreshMeta(); }); sa.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (X.cur < n - 1) go(X.cur + 1); } }); setTimeout(() => sa.focus(), 20); }
+    fillImages($('.q-card', R));
+    if (q.kind === 'upload') {
+      drawUploads(q);
+      const fi = $('#phin', R);
+      fi.onchange = () => { const f = fi.files[0]; fi.value = ''; if (f) addPhoto(q, f); else picking = 0; };
+      fi.addEventListener('cancel', () => { picking = 0; });
+    }
     paintSave(); paintGuard(); tick();
     if (away) veil(true);
   }
@@ -3539,7 +3689,7 @@ const Exam = (() => {
 // =====================================================================
 const toLocalInput = iso => { if (!iso) return ''; const d = new Date(iso); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const fromLocalInput = v => v ? new Date(v).toISOString() : null;
-const KIND = { mcq: 'Multiple choice', tf: 'True / False', short: 'Short answer' };
+const KIND = { mcq: 'Multiple choice', tf: 'True / False', short: 'Short answer', upload: 'Written (photo of working)' };
 const eligibleFor = (a, users) => users.filter(u => u.role === 'student' && u.status === 'active' && (a.level === 'All' || u.level === a.level));
 
 async function staffData() {
@@ -3557,7 +3707,7 @@ async function releaseResults(a, attempts, btn) {
   await busy(btn, () => api.saveAssessment({ id: a.id, results_released: true }));
   toast('Results released'); return true;
 }
-const copyQ = (q, aid, position) => ({ assessment_id: aid, ...(position != null ? { position } : {}), kind: q.kind, prompt: q.prompt, options: q.options, points: q.points, key: q.key, topic: q.topic || '', difficulty: q.difficulty || 'medium', explanation: q.explanation || '' });
+const copyQ = (q, aid, position) => ({ assessment_id: aid, ...(position != null ? { position } : {}), kind: q.kind, prompt: q.prompt, options: q.options, points: q.points, key: q.key, topic: q.topic || '', difficulty: q.difficulty || 'medium', explanation: q.explanation || '', attachment: q.attachment || null });
 function nextWeekTitle(t) { return /week\s*(\d+)/i.test(t) ? t.replace(/(week\s*)(\d+)/i, (m, w, n) => w + (Number(n) + 1)) : t + ' (copy)'; }
 async function duplicateNextWeek(a) {
   const qs = await api.listQuestions(a.id, { withKeys: true });
@@ -3716,12 +3866,38 @@ function questionModal(aid, q, onSaved, topics = []) {
     <div class="grid g-2" style="gap:12px"><div class="field"><label for="qk">Question type</label><select class="input" id="qk">${Object.entries(KIND).map(([k, l]) => `<option value="${k}" ${k === kind ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="field"><label for="qp">Points</label><input class="input" id="qp" type="number" min="0" max="100" value="${q.points}"></div></div>
     <div class="field"><label for="qt">Question</label><textarea class="input" id="qt" maxlength="600">${esc(q.prompt)}</textarea></div>
+    <div class="field"><label>Picture or PDF <span class="faint" style="font-weight:400">— optional: a diagram, table or handwritten problem</span></label><div id="qatt"></div>
+      <input type="file" id="qfile" accept="image/*${pdfSupported() ? ',application/pdf' : ''}" hidden></div>
     <div id="qa"></div>
     <div class="grid g-2" style="gap:12px"><div class="field"><label for="qtp">Topic <span class="faint" style="font-weight:400">— for the question bank</span></label><input class="input" id="qtp" list="qtl" maxlength="40" placeholder="e.g. Food chemistry" value="${esc(q.topic || '')}"><datalist id="qtl">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist></div>
       <div class="field"><label for="qdf">Difficulty</label><select class="input" id="qdf">${Object.entries(DIFF).map(([k, l]) => `<option value="${k}" ${k === (q.difficulty || 'medium') ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
     <div class="field"><label for="qex">Explanation <span class="faint" style="font-weight:400">— shown to students when they review their answers</span></label><textarea class="input" id="qex" maxlength="1000" placeholder="Why is this the right answer?">${esc(q.explanation || '')}</textarea></div>
     <div id="qerr"></div></form>`,
     foot: `<button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>Save question</button>` });
+  // attachment: a photo, or a PDF turned into page images
+  let att = q.attachment || null;
+  const attBox = $('#qatt', m.el), fin = $('#qfile', m.el);
+  const drawAtt = () => {
+    attBox.innerHTML = att ? `<div class="att-edit">${attachView(att)}<button type="button" class="btn sm danger-ghost" data-attrm>${icon('trash')}Remove</button></div>`
+      : `<button type="button" class="add-file" data-attadd>${icon('plus')}<span><b>Add photo${pdfSupported() ? ' or PDF' : ''}</b><span>JPG or PNG${pdfSupported() ? ', or a PDF of up to 10 pages' : ''}</span></span></button>`;
+    fillImages(attBox);
+    const add = $('[data-attadd]', attBox); if (add) add.onclick = () => fin.click();
+    const rm = $('[data-attrm]', attBox); if (rm) rm.onclick = () => { att = null; drawAtt(); };
+  };
+  fin.onchange = async () => {
+    const f = fin.files[0]; fin.value = ''; if (!f) return;
+    const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+    attBox.innerHTML = `<div class="upl-wait">${icon('clock')}${isPdf ? 'Reading the PDF pages…' : 'Uploading photo…'}</div>`;
+    try {
+      if (f.size > 25 * 1048576) throw new Error('That file is over 25 MB.');
+      const blobs = isPdf ? await pdfToImages(f) : [await compressImage(f)];
+      const pages = [];
+      for (const b of blobs) pages.push(await api.uploadFile('question-files', `${aid}/${newId()}.jpg`, b));
+      att = { type: isPdf ? 'pdf' : 'image', name: f.name.slice(0, 80), pages };
+    } catch (e) { toast(e.message || 'Upload failed', true); }
+    drawAtt();
+  };
+  drawAtt();
   const area = $('#qa', m.el);
   const drawA = () => {
     if (kind === 'mcq') {
@@ -3736,6 +3912,10 @@ function questionModal(aid, q, onSaved, topics = []) {
     } else if (kind === 'tf') {
       const v = q.kind === 'tf' && q.key ? q.key.value : true;
       area.innerHTML = `<div class="field"><label>Correct answer</label><div class="row" style="gap:18px"><label class="check"><input type="radio" name="tfv" value="true" ${v ? 'checked' : ''}>True</label><label class="check"><input type="radio" name="tfv" value="false" ${!v ? 'checked' : ''}>False</label></div></div>`;
+    } else if (kind === 'upload') {
+      const g = q.kind === 'upload' && q.key ? q.key.guide || '' : '';
+      area.innerHTML = `<div class="callout key" style="margin-bottom:12px"><span class="ic gold">${icon('camera')}</span><div>Students write their working on paper and add up to 3 photos. You mark these yourself in <b>Marking</b>.</div></div>
+        <div class="field"><label for="qg">Marking guide <span class="faint" style="font-weight:400">— only examiners see this</span></label><textarea class="input" id="qg" maxlength="1000" placeholder="e.g. 2 marks for the correct formula, 2 for substitution, 1 for the answer with units">${esc(g)}</textarea></div>`;
     } else {
       const acc = q.kind === 'short' && q.key ? (q.key.accepted || []).join('\n') : '';
       area.innerHTML = `<div class="field"><label for="qs">Accepted answers</label><textarea class="input" id="qs" placeholder="One per line, e.g.&#10;pasteurisation&#10;pasteurization">${esc(acc)}</textarea>
@@ -3753,10 +3933,11 @@ function questionModal(aid, q, onSaved, topics = []) {
     let options = [], key;
     if (kind === 'mcq') { options = opts.map(o => o.trim()); if (options.some(o => !o)) return fail('Fill in every option, or remove empty ones.'); key = { index: correct }; }
     else if (kind === 'tf') key = { value: $('input[name=tfv]:checked', m.el).value === 'true' };
+    else if (kind === 'upload') key = { guide: $('#qg', m.el).value.trim().slice(0, 1000) };
     else { const acc = $('#qs', m.el).value.split('\n').map(s => s.trim()).filter(Boolean); if (!acc.length) return fail('Add at least one accepted answer.'); key = { accepted: acc }; }
     const topic = $('#qtp', m.el).value.trim().slice(0, 40), difficulty = $('#qdf', m.el).value, explanation = $('#qex', m.el).value.trim().slice(0, 1000);
     App._lastTopic = topic;
-    try { await busy(e.currentTarget, () => api.saveQuestion({ ...(q.id ? { id: q.id } : {}), assessment_id: aid, kind, prompt, options, points: pts, key, topic, difficulty, explanation })); m.close(); toast('Question saved'); onSaved(); } catch (x) {}
+    try { await busy(e.currentTarget, () => api.saveQuestion({ ...(q.id ? { id: q.id } : {}), assessment_id: aid, kind, prompt, options, points: pts, key, topic, difficulty, explanation, attachment: att })); m.close(); toast('Question saved'); onSaved(); } catch (x) {}
   };
 }
 async function staffEditor(id) {
@@ -3764,7 +3945,7 @@ async function staffEditor(id) {
   const st = aState(a), levels = App.settings.levels || [];
   const total = qs.reduce((s, q) => s + q.points, 0);
   const locked = ts.length > 0;
-  const keyText = q => !q.key ? '' : q.kind === 'mcq' ? q.options[q.key.index] : q.kind === 'tf' ? (q.key.value ? 'True' : 'False') : (q.key.accepted || []).join(' / ');
+  const keyText = q => !q.key ? '' : q.kind === 'mcq' ? q.options[q.key.index] : q.kind === 'tf' ? (q.key.value ? 'True' : 'False') : q.kind === 'upload' ? (q.key.guide ? 'Guide: ' + q.key.guide : 'Marked by an examiner') : (q.key.accepted || []).join(' / ');
   const checks = [[qs.length > 0, 'At least one question'], [!!(a.opens_at && a.closes_at), 'Opening and closing times set'], [!a.closes_at || new Date(a.closes_at) > Date.now(), 'Closing time is in the future']];
   const html = `<div class="row wrap" style="margin-bottom:18px"><a href="#/assessments" class="btn ghost sm">${icon('left')}All assessments</a><span class="spacer"></span>${stateBadge(a)}${a.results_released ? '<span class="badge b-green plain">Results released</span>' : ''}</div>
     <div class="grid g-main">
@@ -3794,7 +3975,7 @@ async function staffEditor(id) {
           <button class="btn sm" data-draw>${icon('shuffle')}From bank</button><button class="btn primary sm" data-addq>${icon('plus')}Add question</button></div>
           <div class="card-body">${locked ? `<div class="form-ok" style="background:var(--amber-soft);color:var(--amber)">${ts.length} student${ts.length > 1 ? 's have' : ' has'} started this test. Edits to questions change how their answers are graded.</div>` : ''}
           ${qs.length ? qs.map((q, i) => `<div class="review-q"><div class="row" style="align-items:flex-start">
-            <div class="grow" style="min-width:0"><div class="row" style="gap:6px;margin-bottom:4px"><span class="tiny faint">Q${i + 1}</span><span class="badge plain">${KIND[q.kind]}</span><span class="badge b-navy plain">${q.points} pt${q.points === 1 ? '' : 's'}</span>${q.topic ? `<span class="badge plain">${esc(q.topic)}</span>` : ''}<span class="badge ${DIFF_BADGE[q.difficulty || 'medium']} plain">${DIFF[q.difficulty || 'medium']}</span></div>
+            <div class="grow" style="min-width:0"><div class="row" style="gap:6px;margin-bottom:4px"><span class="tiny faint">Q${i + 1}</span><span class="badge plain">${KIND[q.kind]}</span><span class="badge b-navy plain">${q.points} pt${q.points === 1 ? '' : 's'}</span>${q.topic ? `<span class="badge plain">${esc(q.topic)}</span>` : ''}<span class="badge ${DIFF_BADGE[q.difficulty || 'medium']} plain">${DIFF[q.difficulty || 'medium']}</span>${q.attachment ? `<span class="badge plain">${icon('paperclip', 'style="width:12px;height:12px;vertical-align:-1px"')} ${q.attachment.type === 'pdf' ? 'PDF' : 'Photo'}</span>` : ''}</div>
               <div style="font-weight:560;color:var(--navy)">${esc(q.prompt)}</div>
               <div class="small" style="margin-top:4px"><span class="muted">Answer:</span> <span class="ok" style="color:var(--green-2)">${esc(keyText(q))}</span></div>${q.explanation ? `<div class="small muted" style="margin-top:2px">${icon('info', 'style="width:13px;height:13px;vertical-align:-2px"')} ${esc(q.explanation)}</div>` : ''}</div>
             <div class="row" style="gap:4px;flex:none"><button class="icon-btn" data-up="${i}" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>${icon('left', 'style="transform:rotate(90deg)"')}</button>
@@ -3941,16 +4122,17 @@ async function markModal(t) {
   $('[data-no]', m.el).onclick = () => m.close();
   try {
     const rows = await api.attemptReview(t.id);
-    const ans = q => q.given == null || q.given === '' ? '<i class="faint">No answer</i>' : q.kind === 'mcq' ? esc(q.options[q.given]) : q.kind === 'tf' ? (q.given ? 'True' : 'False') : `<b>${esc(q.given)}</b>`;
-    const key = q => !q.key ? '—' : q.kind === 'mcq' ? esc(q.options[q.key.index]) : q.kind === 'tf' ? (q.key.value ? 'True' : 'False') : esc((q.key.accepted || []).join(' / '));
+    const ans = q => q.kind === 'upload' ? answerPhotos(q.given, `${t.student.full_name}'s working`) : q.given == null || q.given === '' ? '<i class="faint">No answer</i>' : q.kind === 'mcq' ? esc(q.options[q.given]) : q.kind === 'tf' ? (q.given ? 'True' : 'False') : `<b>${esc(q.given)}</b>`;
+    const key = q => !q.key ? '—' : q.kind === 'mcq' ? esc(q.options[q.key.index]) : q.kind === 'tf' ? (q.key.value ? 'True' : 'False') : q.kind === 'upload' ? esc(q.key.guide || 'No marking guide') : esc((q.key.accepted || []).join(' / '));
     const totalEl = () => rows.reduce((s, q) => s + (Number($(`[data-pts="${q.id}"]`, m.el).value) || 0), 0);
     const max = rows.reduce((s, q) => s + q.points, 0);
     $('.modal-body', m.el).innerHTML = flagLog(t) + `<div class="row" style="margin-bottom:14px"><span class="muted">Submitted ${esc(fmtDT(t.submitted_at))}${t.late ? ' · <span style="color:var(--amber)">late</span>' : ''}</span><span class="spacer"></span><b class="num" id="tot" style="color:var(--navy);font-size:18px"></b></div>` +
-      rows.map((q, i) => { const needs = q.kind === 'short' && q.given && Number(q.awarded) < q.points; return `<div class="review-q" ${needs ? 'style="border-color:#F1DFB8;background:#FFFCF5"' : ''}><div class="row" style="align-items:flex-start;gap:14px">
+      rows.map((q, i) => { const needs = (q.kind === 'short' || q.kind === 'upload') && (Array.isArray(q.given) ? q.given.length : q.given) && Number(q.awarded) < q.points; return `<div class="review-q" ${needs ? 'style="border-color:#F1DFB8;background:#FFFCF5"' : ''}><div class="row" style="align-items:flex-start;gap:14px">
         <div class="grow"><div class="row" style="gap:6px"><span class="tiny faint">Q${i + 1} · ${KIND[q.kind]}</span>${needs ? '<span class="badge b-amber plain">Check</span>' : ''}</div>
-          <div style="font-weight:560;color:var(--navy);margin:2px 0 6px">${esc(q.prompt)}</div>
+          <div style="font-weight:560;color:var(--navy);margin:2px 0 6px">${esc(q.prompt)}</div>${attachView(q.attachment)}
           <div class="small">Answer given: ${ans(q)}</div><div class="small muted">Expected: ${key(q)}</div></div>
         <div style="width:96px;flex:none"><label class="tiny faint" for="p${i}">Points / ${q.points}</label><input class="input num" id="p${i}" type="number" min="0" max="${q.points}" step="0.5" data-pts="${q.id}" value="${Number(q.awarded)}"></div></div></div>`; }).join('');
+    fillImages(m.el);
     const upd = () => { $('#tot', m.el).textContent = `${totalEl()} / ${max}`; };
     on(m.el, '[data-pts]', 'input', upd); upd();
     const save = $('[data-yes]', m.el); save.disabled = t.status === 'disqualified';
