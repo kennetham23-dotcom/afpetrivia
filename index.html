@@ -2341,8 +2341,14 @@ const LiveAPI = (cfg) => {
     async savePushSubscription(endpoint, p256dh, auth, agent) { ok(await sb.rpc('save_push_subscription', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth, p_agent: agent || '' })); },
     async removePushSubscription(endpoint) { ok(await sb.rpc('remove_push_subscription', { p_endpoint: endpoint })); },
     watchNotifications(userId, cb) {
-      const ch = sb.channel('notif-' + userId).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + userId }, p => cb(p.new)).subscribe();
-      return () => { try { sb.removeChannel(ch); } catch (e) {} };
+      // join with the signed-in token, not the public key, or row security hides every new row from the live feed
+      let ch = null, dead = false;
+      sb.auth.getSession().then(({ data }) => {
+        if (dead) return;
+        if (data?.session?.access_token) sb.realtime.setAuth(data.session.access_token);
+        ch = sb.channel('notif-' + userId).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + userId }, p => cb(p.new)).subscribe();
+      });
+      return () => { dead = true; try { ch && sb.removeChannel(ch); } catch (e) {} };
     },
     async listAnnouncements() { return ok(await sb.from('announcements').select('*').order('created_at', { ascending: false })); },
     async createAnnouncement(p) { return ok(await sb.from('announcements').insert({ title: p.title, body: p.body || '', level: p.level || 'All' }).select().single()); },
@@ -2633,9 +2639,12 @@ function startNotif() {
   stopNotif(); Notif.uid = App.user.id;
   Notif.stop = api.watchNotifications(App.user.id, n => { Notif.unread++; paintUnread(); if (!App.examActive) toast(n.title); });
   refreshUnread(); Push.sync();
+  // backstop for when the live feed drops (phones pause it in the background): recount every 45 seconds while the app is on screen
+  Notif.poll = setInterval(() => { if (!document.hidden) refreshUnread(); }, 45000);
 }
-function stopNotif() { if (Notif.stop) Notif.stop(); Notif.stop = null; Notif.uid = null; Notif.unread = 0; paintUnread(); }
+function stopNotif() { if (Notif.stop) Notif.stop(); clearInterval(Notif.poll); Notif.poll = null; Notif.stop = null; Notif.uid = null; Notif.unread = 0; paintUnread(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUnread(); });
+window.addEventListener('pageshow', () => refreshUnread()); window.addEventListener('focus', () => refreshUnread());
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'push') refreshUnread(); });
 
 const notifRow = (n, isNew) => { const [ic, cls] = KIND_IC[n.kind] || KIND_IC.system; return `<a class="notice${isNew ? ' unread' : ''}" href="${esc(n.link || '#/')}" data-nid="${n.id}" style="text-decoration:none"><div class="ic ${cls}">${icon(ic)}</div>
